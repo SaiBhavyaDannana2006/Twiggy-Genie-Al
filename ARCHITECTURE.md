@@ -18,6 +18,36 @@ One FastAPI process serves the REST API, the MCP server and the web page.
 | `app/agent.py` | Genie's tool loop, confirmation gate |
 | `app/db.py`, `app/auth.py` | Schema, seed, passwords, tokens |
 
+## Data model
+
+```
+restaurants 1 --- * dishes
+users 1 --- * cart_items * --- 1 dishes
+users 1 --- * confirmations
+users 1 --- * orders * --- 1 restaurants
+```
+
+| Table | Main columns |
+|---|---|
+| `restaurants` | id, name, city, cuisine, lat, lng, rating, open_hours, is_open |
+| `dishes` | id, restaurant_id, name, veg_type, jain_friendly, spice_level, allergens, price, prep_minutes |
+| `users` | id, email, password_hash, address, city, lat, lng, diet, allergens, budget |
+| `cart_items` | user_id, dish_id, quantity |
+| `confirmations` | id, user_id, cart_hash, total, max_total, expires_at, used |
+| `orders` | id, user_id, restaurant_id, items (snapshot), total, eta_minutes, placed_at, cancelled |
+
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| One FastAPI service | Simple to deploy and follow | Parts cannot scale separately |
+| Own agent loop, no framework | Confirmation gate is fully visible | Retries and history handled by hand |
+| Order status derived from time | No background worker, survives restarts | Not event driven |
+| Chat memory in process | No extra infrastructure | One worker; a restart clears chats |
+| Search filters in Python | Safety rules live in one function | Slow for a large catalogue |
+| Straight-line ETA at 25 km/h | No maps API | Ignores roads and traffic |
+| Small free-tier model | Fast and cheap | Weaker reasoning; free limits |
+
 ## Why the rules are in code
 
 A prompt is a request; a model can ignore it or be talked out of it. Every entry point calls

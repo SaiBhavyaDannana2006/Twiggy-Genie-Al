@@ -5,6 +5,42 @@ Food ordering from any MCP assistant, or from Genie, Twiggy's own web chat.
 - **Live app:** https://twiggy-genie-jcrv.onrender.com
 - **MCP endpoint:** https://twiggy-genie-jcrv.onrender.com/mcp (Streamable HTTP, bearer token per user)
 
+## Test login
+
+Open the live app and log in with this demo account (non-veg, peanut allergy, Bengaluru):
+
+- **Email:** `demo@twiggygenie.app`
+- **Password:** `GenieDemo2026`
+
+You can also sign up with your own profile. The first request after an idle period may be slow (free hosting).
+
+## Feature status
+
+| Requirement | Status |
+|---|---|
+| M1 Auth and profile | Done |
+| M2 Commerce API, ETA, order simulator, closed restaurants | Done |
+| M3 MCP server, 8 typed tools, per-user auth | Done |
+| M4 Genie agent, multi-turn, confirmation | Done |
+| M5 Guardrails in code | Done; limits listed in ARCHITECTURE.md |
+| M6 Evals | Done, 40 intents |
+| G1 Streaming with tool trace | Done |
+| G2 Preference memory from past orders | Done |
+| G3 Live order tracking | Done (SSE) |
+| Bonus: voice ordering | Done, needs Chrome or Edge |
+| Bonus: Hinglish | Done |
+| Bonus: time-of-day suggestions | Done |
+| Bonus: weather suggestions, group orders | Not built |
+
+## AI usage log
+
+| Tool | Used for |
+|---|---|
+| Claude (chat) | Generated the first version of the code, tests, eval script and documents from the brief and dataset; later fixes for error messages and voice; walkthrough study notes |
+| Antigravity (Gemini) | Local setup, timeout and retry fix, prompt changes, eval runs, git push, live checks |
+| Me | Accounts, keys, database and Render deployment, manual testing in the browser, reporting bugs |
+| Gemini API | The model inside Genie (`gemini-3.5-flash-lite`) |
+
 ## Run locally
 
 ```bash
@@ -44,7 +80,7 @@ Cursor (`mcp.json`):
 
 ```bash
 pytest -q                                            # no API key needed
-python evals/run_evals.py --model gemini-3.8-flash   # server running, key set
+python evals/run_evals.py --model gemini-3.5-flash-lite   # server running, key set
 ```
 
 ### Eval results
