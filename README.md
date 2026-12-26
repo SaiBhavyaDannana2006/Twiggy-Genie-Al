@@ -2,8 +2,8 @@
 
 Food ordering from any MCP assistant, or from Genie, Twiggy's own web chat.
 
-- **Live app:** _add your deployed URL_
-- **MCP endpoint:** `<URL>/mcp` (Streamable HTTP, bearer token per user)
+- **Live app:** https://twiggy-genie-jcrv.onrender.com
+- **MCP endpoint:** https://twiggy-genie-jcrv.onrender.com/mcp (Streamable HTTP, bearer token per user)
 
 ## Run locally
 
