@@ -7,9 +7,9 @@ Food ordering from any MCP assistant, or from Genie, Twiggy's own web chat.
 
 ## Test login
 
-Open the live app and log in with this demo account (non-veg, peanut allergy, Bengaluru):
+Open the live app and log in with this demo account (vegetarian, peanut allergy, Bengaluru):
 
-- **Email:** `demo@twiggygenie.app`
+- **Email:** `demo1@twiggygenie.app`
 - **Password:** `GenieDemo2026`
 
 You can also sign up with your own profile. The first request after an idle period may be slow (free hosting).
