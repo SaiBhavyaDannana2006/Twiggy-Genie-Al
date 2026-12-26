@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f6f7f9;color:#1c2333}
+header{background:#1f5af0;color:#fff;padding:12px 20px;display:flex;justify-content:space-between}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #ccd2dd;border-radius:8px}
+button{background:#1f5af0;color:#fff;border:0;cursor:pointer}button.alt{background:#e6e9f0;color:#1c2333}
+#auth{max-width:360px;margin:30px auto;display:grid;gap:8px;background:#fff;padding:20px;border-radius:12px}
+#app{display:none;grid-template-columns:1fr 320px;gap:16px;max-width:1000px;margin:16px auto;padding:0 12px}
+@media(max-width:720px){#app{grid-template-columns:1fr!important}}
+.panel{background:#fff;border-radius:12px;padding:14px}
+#log{height:65vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.m{padding:8px 12px;border-radius:12px;max-width:85%;white-space:pre-wrap}
+.user{align-self:flex-end;background:#1f5af0;color:#fff}.bot{background:#eef1f7}
+details{font-size:12px;color:#5b6478}pre{white-space:pre-wrap;max-height:160px;overflow:auto}
+form#chat{display:flex;gap:6px;margin-top:10px}form#chat input{flex:1;min-width:0}
+.row{display:flex;justify-content:space-between;gap:8px}
+</style></head><body>
+<header><b>Twiggy Genie</b><span id="out" style="cursor:pointer;display:none">Log out</span></header>
+<form id="auth">
+  <input id="email" type="email" placeholder="Email" required>
+  <input id="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
+  <b>New here? Fill your profile and sign up.</b>
+  <select id="city"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select>
+  <input id="address" placeholder="Delivery address">
+  <select id="diet"><option value="veg">Vegetarian<option value="jain">Jain<option value="eggetarian">Eggetarian<option value="nonveg">Non-veg</select>
+  <input id="allergens" placeholder="Allergies, e.g. peanut, dairy">
+  <input id="budget" type="number" value="500" min="1" placeholder="Default budget (₹)">
+  <button name="login">Log in</button><button name="signup" class="alt" formnovalidate>Sign up</button>
+  <span id="err" style="color:#c00"></span>
+</form>
+<main id="app">
+  <section class="panel">
+    <div id="log"></div>
+    <form id="chat">
+      <input id="text" placeholder="Something spicy under 300, no peanuts" autocomplete="off">
+      <button type="button" id="mic" class="alt" title="Speak">🎤</button>
+      <button type="button" id="speak" class="alt" title="Read replies aloud">🔇</button>
+      <button>Send</button>
+    </form>
+  </section>
+  <aside class="panel"><b>Cart</b><div id="cart"></div><hr><b>Order status</b><div id="status">No active order</div></aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let token=null; try{token=localStorage.getItem('t')}catch{}
+let voiceOut=false, trackAbort=null;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const add=(node)=>{$('log').append(node);$('log').scrollTop=1e9;return node};
+const headers=()=>({'Content-Type':'application/json',Authorization:'Bearer '+token});
+
+function show(){const on=!!token;$('auth').style.display=on?'none':'grid';$('app').style.display=on?'grid':'none';$('out').style.display=on?'inline':'none';if(on)refreshCart()}
+$('out').onclick=()=>{token=null;if(trackAbort){trackAbort.abort();trackAbort=null}
+  try{localStorage.removeItem('t')}catch{};$('log').replaceChildren();$('cart').replaceChildren();
+  $('status').textContent='No active order';if(window.speechSynthesis)speechSynthesis.cancel();show()};
+
+$('auth').onsubmit=async e=>{e.preventDefault();
+  const signup=e.submitter.name==='signup';
+  const body={email:$('email').value,password:$('password').value};
+  if(signup)Object.assign(body,{city:$('city').value,address:$('address').value,diet:$('diet').value,
+    budget:+$('budget').value||500,allergens:$('allergens').value.split(',').map(s=>s.trim()).filter(Boolean)});
+  const r=await fetch('/api/auth/'+(signup?'signup':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!r.ok){$('err').textContent=typeof j.detail==='string'?j.detail:'Check the fields (valid email, 8+ character password).';return}
+  token=j.token;try{localStorage.setItem('t',token)}catch{};$('err').textContent='';show()};
+
+async function refreshCart(){
+  const r=await fetch('/api/cart',{headers:headers()});
+  if(r.status===401){token=null;show();return}
+  const c=await r.json(),box=$('cart');box.replaceChildren();
+  if(!c.items.length){box.textContent='Empty';return}
+  box.append(el('div',c.restaurant_name));
+  for(const i of c.items){const row=el('div',null,'row');row.append(el('span',i.quantity+' × '+i.name),el('span','₹'+i.line_total));box.append(row)}
+  box.append(el('b','Total ₹'+c.total+' · ~'+c.eta_minutes+' min'+(c.over_budget?' · over budget':'')));
+}
+
+async function readSSE(res,onEvent){
+  const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    let i;while((i=buf.indexOf('\n\n'))>=0){onEvent(JSON.parse(buf.slice(6,i)));buf=buf.slice(i+2)}}
+}
+async function track(id){
+  if(trackAbort)trackAbort.abort();
+  const ac=trackAbort=new AbortController();
+  try{
+    const r=await fetch(`/api/orders/${id}/events`,{headers:headers(),signal:ac.signal});
+    await readSSE(r,e=>{if(trackAbort!==ac)return;$('status').textContent=e.status.replaceAll('_',' ');
+      add(el('div','Order update: '+e.status.replaceAll('_',' '),'m bot'))});
+  }catch(err){if(err.name!=='AbortError')console.error(err)}
+}
+function say(t){if(voiceOut&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';speechSynthesis.speak(u)}}
+
+$('chat').onsubmit=async e=>{e.preventDefault();
+  const text=$('text').value.trim();if(!text)return;$('text').value='';
+  add(el('div',text,'m user'));
+  const wait=add(el('div','…','m bot'));let last;
+  const res=await fetch('/api/chat',{method:'POST',headers:headers(),body:JSON.stringify({message:text})});
+  if(!res.ok){wait.textContent='Please log in again.';return}
+  await readSSE(res,ev=>{
+    if(ev.type==='token'){if(!wait.dataset.s){wait.textContent='';wait.dataset.s=1}wait.textContent+=ev.text;$('log').append(wait)}
+    if(ev.type==='tool_call'){delete wait.dataset.s;wait.textContent='…';last=el('details');last.append(el('summary','🔧 '+ev.name+' '+JSON.stringify(ev.args)));$('log').insertBefore(last,wait)}
+    if(ev.type==='tool_result'){last.append(el('pre',JSON.stringify(ev.result,null,1)));if(!ev.ok)last.querySelector('summary').textContent+=' ✗';
+      refreshCart();if(ev.name==='place_order'&&ev.ok)track(ev.result.order_id)}
+    if(ev.type==='message'||ev.type==='error'){wait.textContent=ev.text;say(ev.text)}
+  });
+  $('log').scrollTop=1e9;
+};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const note=t=>add(el('div',t,'m bot'));
+if(SR){const rec=new SR();rec.lang='en-IN';
+  rec.onstart=()=>{$('mic').textContent='🔴';$('text').placeholder='Listening… speak now'};
+  rec.onend=()=>{$('mic').textContent='🎤';$('text').placeholder='Something spicy under 300, no peanuts'};
+  rec.onerror=e=>note('Mic problem: '+({'not-allowed':'microphone permission is blocked for this site',
+    'no-speech':'I did not hear anything','audio-capture':'no microphone was found',
+    'network':'the browser speech service could not be reached'}[e.error]||e.error));
+  rec.onresult=e=>{$('text').value=e.results[0][0].transcript;$('chat').requestSubmit()};
+  $('mic').onclick=()=>{try{rec.start()}catch{rec.stop()}}}
+else $('mic').onclick=()=>note('This browser does not support voice input. Try Chrome or Edge.');
+$('speak').onclick=()=>{voiceOut=!voiceOut;$('speak').textContent=voiceOut?'🔊':'🔇';
+  if(window.speechSynthesis){speechSynthesis.cancel();if(voiceOut)say('Voice replies are on')}};
+show();
+</script></body></html>
