@@ -50,9 +50,9 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.te
 const add=(node)=>{$('log').append(node);$('log').scrollTop=1e9;return node};
 const headers=()=>({'Content-Type':'application/json',Authorization:'Bearer '+token});
 
-function show(){const on=!!token;$('auth').style.display=on?'none':'grid';$('app').style.display=on?'grid':'none';$('out').style.display=on?'inline':'none';if(on)refreshCart()}
+function show(){const on=!!token;$('auth').style.display=on?'none':'grid';$('app').style.display=on?'grid':'none';$('out').style.display=on?'inline':'none';if(on){refreshCart();let id=null;try{id=localStorage.getItem('o')}catch{};if(id)track(id)}}
 $('out').onclick=()=>{token=null;if(trackAbort){trackAbort.abort();trackAbort=null}
-  try{localStorage.removeItem('t')}catch{};$('log').replaceChildren();$('cart').replaceChildren();
+  try{localStorage.removeItem('t');localStorage.removeItem('o')}catch{};$('log').replaceChildren();$('cart').replaceChildren();
   $('status').textContent='No active order';if(window.speechSynthesis)speechSynthesis.cancel();show()};
 
 $('auth').onsubmit=async e=>{e.preventDefault();
@@ -81,6 +81,7 @@ async function readSSE(res,onEvent){
     let i;while((i=buf.indexOf('\n\n'))>=0){onEvent(JSON.parse(buf.slice(6,i)));buf=buf.slice(i+2)}}
 }
 async function track(id){
+  try{localStorage.setItem('o',id)}catch{}
   if(trackAbort)trackAbort.abort();
   const ac=trackAbort=new AbortController();
   try{
